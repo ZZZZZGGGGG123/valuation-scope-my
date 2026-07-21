@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>芒格多因子估值仪表盘</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100vh;overflow:hidden;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0b0e17;color:#e8edf5;padding:8px 12px}
+.container{max-width:1400px;width:100%;height:calc(100vh - 16px);margin:0 auto;display:flex;flex-direction:column;gap:8px}
+
+/* ===== Top section: Toolbar + Quick Pick ===== */
+.top-section{flex-shrink:0;display:flex;flex-direction:column;gap:6px}
+.toolbar{display:flex;align-items:center;gap:12px}
+.toolbar h1{font-size:17px;font-weight:600;background:linear-gradient(90deg,#f0c27f,#fc5c7d);-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap}
+.search-box{display:flex;gap:6px;flex:1;max-width:380px;margin-left:auto}
+.search-box input{flex:1;padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.05);color:#e8edf5;font-size:13px;outline:none}
+.search-box input:focus{border-color:#fc5c7d}
+.search-box button{padding:6px 14px;border:none;border-radius:8px;background:linear-gradient(135deg,#fc5c7d,#f0c27f);color:#fff;font-weight:600;font-size:12px;cursor:pointer;white-space:nowrap}
+.search-wrapper{position:relative;flex:1}
+.suggestions{position:absolute;top:100%;left:0;right:0;background:#1a2340;border:1px solid rgba(255,255,255,0.08);border-radius:0 0 10px 10px;max-height:200px;overflow-y:auto;z-index:20;display:none}
+.suggestions.show{display:block}
+.suggestions .item{padding:8px 12px;cursor:pointer;font-size:13px;display:flex;justify-content:space-between}
+.suggestions .item:hover{background:rgba(255,255,255,0.05)}
+.quick-pick{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow:hidden;padding:0 2px}
+.quick-pick h3{font-size:11px;color:#5a6a8a;font-weight:500;white-space:nowrap}
+.sector-chips{display:flex;flex-wrap:wrap;gap:4px;flex:1;overflow:hidden}
+.sector-chip{padding:3px 9px;border-radius:12px;font-size:11px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.03);color:#9aabca;cursor:pointer;transition:0.15s;white-space:nowrap}
+.sector-chip:hover{background:rgba(255,255,255,0.1);color:#e8edf5;border-color:rgba(255,255,255,0.2)}
+.sector-chip.code{font-size:9px;color:#5a6a8a;margin-left:1px}
+
+/* ===== Main content: 2 columns ===== */
+.main{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;flex:1;min-height:0;overflow:hidden}
+.col{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden}
+
+/* ===== Card base ===== */
+.card{background:linear-gradient(145deg,#131a2b,#0f1625);border-radius:14px;padding:12px 16px;border:1px solid rgba(255,255,255,0.05)}
+.card h2{font-size:12px;color:#9aabca;font-weight:500;margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}
+.card h2 .right{font-size:11px;color:#f0c27f}
+
+/* ===== Company card (top-left) ===== */
+.company-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.company-left{display:flex;align-items:center;gap:12px}
+.avatar{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#fc5c7d33,#f0c27f33);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:#f0c27f;flex-shrink:0}
+.stock-name{font-size:15px;font-weight:600;line-height:1.3}
+.stock-code{font-size:11px;color:#7a8aaa;margin-top:2px}
+.circle-badge{display:inline-block;padding:1px 6px;border-radius:8px;font-size:10px;margin-left:6px;vertical-align:middle}
+.circle-badge.in{background:rgba(52,211,153,0.15);color:#34d399}
+.circle-badge.out{background:rgba(248,113,113,0.15);color:#f87171}
+.fair-price-row{font-size:11px;color:#7a8aaa;cursor:pointer;margin-top:2px}
+.fair-price-row:hover{color:#f0c27f}
+.meta-grid{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:#7a8aaa}
+.meta-grid .label{display:block;margin-bottom:1px}
+.meta-grid .value{color:#e8edf5;font-weight:500;font-size:13px}
+.price-area{text-align:right;margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.price-large{font-size:26px;font-weight:700;line-height:1}
+.price-large .currency{font-size:13px;font-weight:400;color:#7a8aaa}
+.change{font-size:12px;padding:2px 8px;border-radius:12px;display:inline-block}
+.change.up{color:#34d399;background:rgba(52,211,153,0.12)}
+.change.down{color:#f87171;background:rgba(248,113,113,0.12)}
+
+/* ===== Factor cards ===== */
+.factors-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.factor-card{padding:10px 8px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);text-align:center}
+.factor-card .f-score{font-size:26px;font-weight:700;line-height:1;margin-bottom:2px}
+.factor-card .f-name{font-size:10px;color:#7a8aaa;margin-bottom:3px}
+.factor-card .f-detail{font-size:9px;color:#5a6a8a;line-height:1.3;min-height:24px}
+.score-high{color:#34d399}.score-mid{color:#facc15}.score-low{color:#f87171}
+
+/* ===== Gauge ===== */
+.gauge-card{justify-content:center}
+.gauge-title{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.val-label{font-size:12px;color:#f0c27f;font-weight:500}
+.gauge-track{position:relative;height:42px;border-radius:21px;display:flex;overflow:hidden;background:#1a2340;box-shadow:inset 0 2px 6px rgba(0,0,0,0.4)}
+.gauge-segment{flex:1;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;position:relative}
+.gauge-segment span{position:relative;z-index:2;text-shadow:0 1px 2px rgba(0,0,0,0.6)}
+.gauge-segment:not(:last-child)::after{content:'';position:absolute;right:0;top:14%;height:72%;width:1px;background:rgba(255,255,255,0.15)}
+.seg-0{background:linear-gradient(135deg,#065f46,#059669)}
+.seg-1{background:linear-gradient(135deg,#0b8a5e,#34d399)}
+.seg-2{background:linear-gradient(135deg,#b8860b,#facc15)}
+.seg-3{background:linear-gradient(135deg,#d97706,#f97316)}
+.seg-4{background:linear-gradient(135deg,#dc2626,#ef4444)}
+.price-marker{position:absolute;top:-8px;transform:translateX(-50%);z-index:5;transition:left 0.5s cubic-bezier(0.34,1.56,0.64,1)}
+.price-marker .arrow{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid #fff;margin:0 auto}
+.price-marker .label{background:#fff;color:#0b0e17;font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.4)}
+.gauge-labels{display:flex;margin-top:4px}
+.gauge-labels>div{flex:1;text-align:center;font-size:10px;color:#7a8aaa}
+.gauge-labels>div.active{color:#e8edf5;font-weight:600}
+
+/* ===== Action card ===== */
+.action-card{display:flex;align-items:center;gap:10px;border-radius:14px;padding:11px 14px;transition:0.3s}
+.action-card .icon{font-size:24px}
+.action-card .msg{flex:1;min-width:0}
+.action-card .msg strong{display:block;font-size:13px}
+.action-card .msg span{font-size:11px;color:#7a8aaa}
+.action-card .munger-quote{font-size:10px;color:#f0c27f;font-style:italic;margin-top:3px;line-height:1.3}
+.action-card button{padding:7px 18px;border:none;border-radius:10px;color:#fff;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
+.action-card button:hover{transform:translateY(-1px)}
+
+/* ===== Biases ===== */
+.biases-section{padding:10px 12px}
+.biases-section h3{font-size:11px;color:#9aabca;margin-bottom:6px;font-weight:500}
+.bias-tag{display:inline-block;padding:2px 7px;margin:2px 3px;border-radius:6px;font-size:10px;background:rgba(252,92,125,0.1);color:#fc5c7d}
+
+/* ===== Detail grid ===== */
+.detail-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.detail-item{padding:8px 5px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.04);background:rgba(255,255,255,0.02);transition:0.2s}
+.detail-item.highlight{border-color:rgba(52,211,153,0.3);background:rgba(5,150,105,0.08)}
+.detail-item .zone-name{font-size:10px;font-weight:600;margin-bottom:2px}
+.detail-item .zone-score{font-size:9px;color:#7a8aaa;margin-bottom:2px}
+.detail-item .zone-action{font-size:10px;color:#7a8aaa}
+.zone-0 .zone-name,.detail-item.highlight.zone-0{color:#34d399}
+.zone-1 .zone-name{color:#6ee7b7}
+.zone-2 .zone-name{color:#facc15}
+.zone-3 .zone-name{color:#fb923c}
+.zone-4 .zone-name{color:#f87171}
+
+/* ===== Status bar ===== */
+.status-bar{display:flex;justify-content:space-between;font-size:10px;color:#5a6a8a;padding:0 4px;flex-shrink:0}
+.live-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#34d399;margin-right:4px;animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* Loading */
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(11,14,23,0.6);z-index:50;align-items:center;justify-content:center}
+.loading-overlay.show{display:flex}
+.spinner{width:36px;height:36px;border:3px solid rgba(255,255,255,0.06);border-top-color:#fc5c7d;border-radius:50%;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.debug-bar{position:fixed;bottom:2px;right:8px;font-family:monospace;font-size:9px;color:#3a4660;z-index:30}
+.debug-bar .err{color:#f87171}.debug-bar .ok{color:#34d399}
+
+@media(max-width:900px){
+    .main{grid-template-columns:1fr}
+    .factors-row{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Top: Toolbar + Quick Pick -->
+    <div class="top-section">
+        <div class="toolbar">
+            <h1>📊 芒格多因子估值</h1>
+            <div class="search-box">
+                <div class="search-wrapper">
+                    <input type="text" id="stockInput" placeholder="输入代码或名称…" autocomplete="off">
+                    <div class="suggestions" id="suggestions"></div>
+                </div>
+                <button id="searchBtn">查询</button>
+            </div>
+        </div>
+        <div class="quick-pick">
+            <h3>📌 热门:</h3>
+            <div class="sector-chips" id="quickPickContent"></div>
+        </div>
+    </div>
+
+    <!-- Main: 2 columns -->
+    <div class="main">
+        <!-- Left column: Company + Factors + Action -->
+        <div class="col">
+            <div class="card company-card">
+                <div class="company-left">
+                    <div class="avatar" id="stockAvatar">—</div>
+                    <div>
+                        <div class="stock-name" id="stockName">请搜索股票 <span class="circle-badge" id="circleBadge"></span></div>
+                        <div class="stock-code" id="stockCode"></div>
+                        <div class="fair-price-row" id="fairPriceRow"><span>内在价值: </span><span id="fairPriceDisplay">—</span></div>
+                    </div>
+                </div>
+                <div class="meta-grid">
+                    <div><span class="label">昨收</span><span class="value" id="prevClose">—</span></div>
+                    <div><span class="label">今开</span><span class="value" id="openPrice">—</span></div>
+                    <div><span class="label">最高</span><span class="value" id="highPrice">—</span></div>
+                    <div><span class="label">最低</span><span class="value" id="lowPrice">—</span></div>
+                    <div><span class="label">成交量</span><span class="value" id="volume">—</span></div>
+                </div>
+                <div class="price-area">
+                    <div class="price-large"><span id="currentPrice">—</span><span class="currency">元</span></div>
+                    <span class="change" id="changeDisplay">—</span>
+                </div>
+            </div>
+            <div class="card">
+                <h2>多因子评分<span class="right">总分 0-100</span></h2>
+                <div class="factors-row">
+                    <div class="factor-card"><div class="f-score" id="fsSafety">—</div><div class="f-name">🛡️ 安全边际 30%</div><div class="f-detail" id="fdSafety"></div></div>
+                    <div class="factor-card"><div class="f-score" id="fsVal">—</div><div class="f-name">📈 估值倍数 25%</div><div class="f-detail" id="fdVal"></div></div>
+                    <div class="factor-card"><div class="f-score" id="fsQuality">—</div><div class="f-name">💎 企业质量 25%</div><div class="f-detail" id="fdQuality"></div></div>
+                    <div class="factor-card"><div class="f-score" id="fsRisk">—</div><div class="f-name">🔄 逆向风险 20%</div><div class="f-detail" id="fdRisk"></div></div>
+                </div>
+            </div>
+            <div class="action-card" id="actionCard" style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04)">
+                <div class="icon" id="actionIcon">🛒</div>
+                <div class="msg">
+                    <strong id="actionTitle">加载中…</strong>
+                    <span id="actionDesc">—</span>
+                    <div class="munger-quote" id="mungerQuote"></div>
+                </div>
+                <button id="buyBtn">—</button>
+            </div>
+        </div>
+
+        <!-- Right column: Gauge + Biases + Detail -->
+        <div class="col">
+            <div class="card gauge-card">
+                <div class="gauge-title"><h2 style="margin:0">综合估值区间</h2><span class="val-label" id="currentZoneLabel">等待数据…</span></div>
+                <div class="gauge-track">
+                    <div class="gauge-segment seg-0"><span>深度低估</span></div>
+                    <div class="gauge-segment seg-1"><span>低估</span></div>
+                    <div class="gauge-segment seg-2"><span>合理偏低</span></div>
+                    <div class="gauge-segment seg-3"><span>合理偏高</span></div>
+                    <div class="gauge-segment seg-4"><span>严重高估</span></div>
+                    <div class="price-marker" id="priceMarker" style="left:50%;"><div class="label" id="markerLabel">—</div><div class="arrow"></div></div>
+                </div>
+                <div class="gauge-labels"><div>100分</div><div>75</div><div>50</div><div>25</div><div>0</div></div>
+            </div>
+            <div class="card biases-section">
+                <h3>🧠 认知偏差检测</h3>
+                <div id="biasesTags"></div>
+            </div>
+            <div class="card">
+                <h2>区间详情</h2>
+                <div class="detail-grid" id="detailGrid">
+                    <div class="detail-item zone-0"><div class="zone-name">深度低估</div><div class="zone-score">80-100</div><div class="zone-action">强烈买入</div></div>
+                    <div class="detail-item zone-1"><div class="zone-name">低估</div><div class="zone-score">60-79</div><div class="zone-action">分批买入</div></div>
+                    <div class="detail-item zone-2"><div class="zone-name">合理偏低</div><div class="zone-score">40-59</div><div class="zone-action">持有/关注</div></div>
+                    <div class="detail-item zone-3"><div class="zone-name">合理偏高</div><div class="zone-score">20-39</div><div class="zone-action">减仓/观望</div></div>
+                    <div class="detail-item zone-4"><div class="zone-name">严重高估</div><div class="zone-score">0-19</div><div class="zone-action">回避</div></div>
+                </div>
+            </div>
+            <div class="status-bar">
+                <span><span class="live-dot"></span>芒格估值体系 · 新浪财经</span>
+                <span id="updateTime">—</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div></div>
+<div class="debug-bar" id="debugBar">—</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const log=(msg,cls='')=>{$('debugBar').innerHTML=msg.replace(/</g,'&lt;');console.log(msg)};
+window.addEventListener('error',e=>log('❌ '+e.message,'err'));
+
+let currentStockKey=null,currentFairPrice=null,timer=null;
+async function api(path){const r=await fetch(path);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+function fmt(n){return n==null||isNaN(n)?'—':Number(n).toFixed(2)}
+function fmtVol(n){if(n==null||isNaN(n))return'—';if(n>=1e8)return (n/1e8).toFixed(2)+'亿';if(n>=1e4)return (n/1e4).toFixed(2)+'万';return n.toFixed(0)}
+function scoreClass(s){return s>=80?'score-high':s>=50?'score-mid':'score-low'}
+
+function render(data){
+    const {stock,quote,valuation}=data;
+    currentFairPrice=valuation.fair_price;
+    const v=valuation,f=v.factors||{};
+
+    $('stockName').innerHTML=`${stock.name} <span class="circle-badge ${stock.in_circle?'in':'out'}">${stock.in_circle?'圈内':'圈外'}</span>`;
+    $('stockCode').textContent=stock.code+' · '+stock.industry;
+    $('stockAvatar').textContent=stock.name.charAt(0);
+    $('fairPriceDisplay').textContent=fmt(valuation.fair_price)+(valuation.is_estimated?' (估算)':'');
+
+    $('currentPrice').textContent=fmt(quote.price);
+    $('prevClose').textContent=fmt(quote.prev_close);
+    $('openPrice').textContent=fmt(quote.open);
+    $('highPrice').textContent=fmt(quote.high);
+    $('lowPrice').textContent=fmt(quote.low);
+    $('volume').textContent=fmtVol(quote.volume);
+    const up=quote.change>=0;
+    $('changeDisplay').textContent=`${up?'+':''}${fmt(quote.change)} (${up?'+':''}${quote.change_pct}%)`;
+    $('changeDisplay').className=`change ${up?'up':'down'}`;
+
+    const fs=[
+        ['Safety',f.safety_margin],
+        ['Val',f.valuation_multiples],
+        ['Quality',f.business_quality],
+        ['Risk',f.risk_inversion]
+    ];
+    fs.forEach(([id,ff])=>{
+        ff=ff||{score:0,label:'—',detail:''};
+        const se=$('fs'+id),sd=$('fd'+id);
+        if(se){se.textContent=ff.score;se.className='f-score '+scoreClass(ff.score)}
+        if(sd)sd.textContent=(ff.label||'')+' · '+(ff.detail||'').slice(0,50);
+    });
+
+    const zi=v.current_zone_index,zone=v.current_zone;
+    if(zone){
+        $('currentZoneLabel').textContent=`📍 ${zone.name} (${v.total_score}分)`;
+        $('markerLabel').textContent=v.total_score+'分';
+        // 评分越高=越好(左),评分越低=越差(右),所以位置 = 100 - score
+        $('priceMarker').style.left=Math.min(Math.max(100-v.total_score,2),98)+'%';
+        document.querySelectorAll('.gauge-labels > div').forEach((el,i)=>el.classList.toggle('active',i===zi));
+
+        const acts=[
+            {icon:'🟢',title:'深度低估·强烈买入',desc:'安全边际充足，分批建仓',bc:'rgba(5,150,105,0.2)',bg:'linear-gradient(135deg, rgba(5,150,105,0.14), rgba(5,150,105,0.04))',btBg:'linear-gradient(135deg, #059669, #34d399)'},
+            {icon:'🔵',title:'低估·分批买入',desc:'估值偏低，可在能力圈中建仓',bc:'rgba(52,211,153,0.15)',bg:'linear-gradient(135deg, rgba(52,211,153,0.10), rgba(52,211,153,0.03))',btBg:'linear-gradient(135deg, #0b8a5e, #34d399)'},
+            {icon:'🟡',title:'合理偏低·持有/关注',desc:'估值合理，耐心持有等待',bc:'rgba(250,204,21,0.12)',bg:'linear-gradient(135deg, rgba(250,204,21,0.08), rgba(250,204,21,0.02))',btBg:'linear-gradient(135deg, #b8860b, #facc15)'},
+            {icon:'🟠',title:'合理偏高·减仓/观望',desc:'估值偏高，不建议新建仓位',bc:'rgba(249,115,22,0.12)',bg:'linear-gradient(135deg, rgba(249,115,22,0.08), rgba(249,115,22,0.02))',btBg:'linear-gradient(135deg, #d97706, #f97316)'},
+            {icon:'🔴',title:'严重高估·回避',desc:'安全边际为负，坚决回避',bc:'rgba(248,113,113,0.12)',bg:'linear-gradient(135deg, rgba(248,113,113,0.08), rgba(248,113,113,0.02))',btBg:'linear-gradient(135deg, #dc2626, #ef4444)'},
+        ];
+        const a=acts[zi];
+        $('actionIcon').textContent=a.icon;
+        $('actionTitle').textContent=a.title;
+        $('actionDesc').textContent=a.desc;
+        $('mungerQuote').textContent='💬 '+zone.munger_quote.slice(0,90);
+        $('buyBtn').textContent=zone.action;
+        $('actionCard').style.background=a.bg;
+        $('actionCard').style.borderColor=a.bc;
+        $('buyBtn').style.background=a.btBg;
+        document.querySelectorAll('.detail-item').forEach(el=>{
+            const idx=parseInt((el.className.match(/zone-(\d)/)||[])[1]);
+            el.classList.toggle('highlight',idx===zi);
+        });
+    }
+
+    $('biasesTags').innerHTML=(f.cognitive_biases||[]).map(b=>`<span class="bias-tag" title="${b.risk}">${b.bias}: ${b.risk.slice(0,18)}</span>`).join('');
+    $('updateTime').textContent='更新: '+new Date().toLocaleTimeString('zh-CN');
+    log(`✅ ${stock.name} 总分=${v.total_score} 区间=${zone?zone.name:'?'}`,'ok');
+}
+
+async function loadStock(key){
+    currentStockKey=key;$('loadingOverlay').classList.add('show');
+    try{const d=await api('/api/quote?code='+key);$('loadingOverlay').classList.remove('show');render(d)}
+    catch(e){$('loadingOverlay').classList.remove('show');log('❌ '+e.message,'err')}
+}
+async function refresh(){
+    if(!currentStockKey)return;
+    try{const fp=currentFairPrice?'&fair_price='+currentFairPrice:'';render(await api('/api/quote?code='+currentStockKey+fp))}catch(e){}
+}
+async function search(q){
+    const d=await api('/api/search?q='+encodeURIComponent(q));
+    const el=$('suggestions');
+    if(!d.results.length){el.classList.remove('show');return}
+    el.innerHTML=d.results.map(r=>`<div class="item" data-key="${r.key}"><span>${r.name}</span><span class="code">${r.code}</span></div>`).join('');
+    el.classList.add('show');
+}
+$('stockInput').addEventListener('input',e=>{const v=e.target.value.trim();v.length>=2?search(v):$('suggestions').classList.remove('show')});
+$('stockInput').addEventListener('blur',()=>setTimeout(()=>$('suggestions').classList.remove('show'),200));
+$('suggestions').addEventListener('click',e=>{const i=e.target.closest('.item');if(!i)return;$('stockInput').value=i.dataset.key;$('suggestions').classList.remove('show');loadStock(i.dataset.key)});
+function doSearch(){
+    const v=$('stockInput').value.trim();if(!v)return;$('suggestions').classList.remove('show');
+    search(v).then(()=>{const f=document.querySelector('.suggestions .item');f?loadStock(f.dataset.key):log('未找到')});
+}
+$('searchBtn').addEventListener('click',doSearch);
+$('stockInput').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
+$('buyBtn').addEventListener('click',()=>{
+    const zi=document.querySelector('.gauge-labels > div.active');
+    const idx=zi?Array.from(zi.parentElement.children).indexOf(zi):-1;
+    if(idx===0){if(confirm('确认买入?'))alert('✅ 买入委托已提交！')}
+    else if(idx===1)alert('✅ 已加入自选');
+    else if(idx>=2)alert('当前不建议买入');
+    else loadStock(currentStockKey);
+});
+$('fairPriceRow').addEventListener('click',()=>{
+    const cur=currentFairPrice?fmt(currentFairPrice):'';
+    const i=prompt('内在价值（元）：',cur);if(i===null)return;
+    const v=parseFloat(i);if(isNaN(v)||v<=0){alert('无效');return}
+    currentFairPrice=v;refresh();
+});
+
+const STOCK_NAMES={'sh600519':'茅台','sz000858':'五粮液','sh600887':'伊利','sh600690':'海尔','sh600036':'招行','sh601398':'工行','sh600030':'中信证券','sz000001':'平安银行','sh601318':'中国平安','sz300750':'宁德时代','sz002594':'比亚迪','sh601012':'隆基绿能','sz300308':'中际旭创','sh688981':'中芯国际','sz002415':'海康','sh688111':'金山办公','sz002475':'立讯','sz300059':'东方财富','sh600276':'恒瑞医药','sh600900':'长江电力','sh601857':'中国石油','sh601899':'紫金矿业','sz000333':'美的','sz002714':'牧原','sh600585':'海螺水泥'};
+const SECTORS=[['白酒','sh600519','sz000858','sh600887','sh600690'],['金融','sh600036','sh601398','sh600030','sz000001','sh601318'],['新能源','sz300750','sz002594','sh601012'],['科技','sz300308','sh688981','sz002415','sh688111','sz002475','sz300059'],['医药','sh600276'],['能源','sh600900','sh601857','sh601899'],['制造','sz000333','sz002714','sh600585']];
+const qp=$('quickPickContent');
+SECTORS.forEach(g=>{
+    const lbl=document.createElement('span');
+    lbl.style.cssText='font-size:10px;color:#5a6a8a;margin:0 2px 0 4px;white-space:nowrap';
+    lbl.textContent=g[0]+':';
+    qp.appendChild(lbl);
+    for(let i=1;i<g.length;i++){
+        const c=document.createElement('span');
+        c.className='sector-chip';c.dataset.key=g[i];
+        c.innerHTML=STOCK_NAMES[g[i]]+'<span class="code">'+g[i].slice(2)+'</span>';
+        c.addEventListener('click',()=>{$('stockInput').value=g[i];loadStock(g[i])});
+        qp.appendChild(c);
+    }
+});
+
+log('🚀 启动');loadStock('sh600519');setInterval(refresh,10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentStockKey)refresh()});
+</script>
+</body>
+</html>

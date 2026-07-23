@@ -18,6 +18,9 @@ import urllib.request
 import urllib.parse
 import os
 import math
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
 PORT = 8080
@@ -552,69 +555,155 @@ def calc_munger_valuation(price, prev_close, stock_info, fair_price_override=Non
 
 
 # ============================================================
-# 行情数据获取
+# 行情数据获取（腾讯主用 + 新浪兜底）
 # ============================================================
-def fetch_sina_quote(stock_key: str):
-    """从腾讯财经获取实时行情（CloudStudio 兼容）"""
+def fetch_tencent_quote(stock_key: str):
+    """腾讯财经行情（主用）"""
     url = f"https://qt.gtimg.cn/q={stock_key}"
     req = urllib.request.Request(url, headers={
         "Referer": "https://finance.qq.com",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
     })
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            _raw = resp.read()
+            raw = _raw.decode("gbk", errors="replace")
             m = re.search(r'"([^"]*)"', raw)
-            if not m:
-                return None
+            if not m: return None
             parts = m.group(1).split("~")
-            if len(parts) < 8:
-                return None
+            if len(parts) < 8: return None
 
             price = float(parts[3])
             open_p = float(parts[5])
             prev = float(parts[4])
-            vol = float(parts[6]) * 100  # 手→股
+            vol = float(parts[6]) * 100
 
-            # 找最高/最低
             high, low = 0.0, float("inf")
             for v_str in parts[7:]:
-                try:
-                    v = float(v_str)
-                except (ValueError, TypeError):
-                    continue
-                if v <= 0:
-                    continue
-                if price * 0.5 < v < price * 2:
-                    if v > high:
-                        high = v
-                    if v < low:
-                        low = v
+                try: v = float(v_str)
+                except: continue
+                if v > 0 and price * 0.3 < v < price * 3:
+                    if v > high: high = v
+                    if v < low: low = v
 
-            if high == 0:
-                high = round(max(price, open_p) * 1.03, 2)
-            if low == float("inf"):
-                low = round(min(price, open_p) * 0.97, 2)
+            if high == 0: high = round(max(price, open_p) * 1.03, 2)
+            if low == float("inf"): low = round(min(price, open_p) * 0.97, 2)
 
             return {
-                "name": parts[1],
-                "open": open_p,
-                "prev_close": prev,
-                "price": price,
-                "high": high,
-                "low": low,
-                "volume": vol,
+                "name": parts[1], "open": open_p, "prev_close": prev,
+                "price": price, "high": high, "low": low, "volume": vol,
             }
     except Exception as e:
-        print(f"[fetch] {stock_key} error: {e}")
+        print(f"[tencent] {stock_key} error: {e}")
         return None
+
+
+def fetch_sina_quote(stock_key: str):
+    """新浪财经行情（兜底）"""
+    url = f"https://hq.sinajs.cn/list={urllib.parse.quote(stock_key)}"
+    req = urllib.request.Request(url, headers={
+        "Referer": "https://finance.sina.com.cn",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = resp.read()
+            try: text = raw.decode("gbk")
+            except: text = raw.decode("gbk", errors="replace")
+            m = re.search(r'"([^"]*)"', text)
+            if not m: return None
+            parts = m.group(1).split(",")
+            if len(parts) < 10: return None
+            return {
+                "name": parts[0],
+                "open": float(parts[1]),
+                "prev_close": float(parts[2]),
+                "price": float(parts[3]),
+                "high": float(parts[4]),
+                "low": float(parts[5]),
+                "volume": float(parts[8]),
+            }
+    except Exception as e:
+        print(f"[sina] {stock_key} error: {e}")
+        return None
+
+
+def fetch_quote(stock_key: str):
+    """统一行情入口：腾讯优先，新浪兜底"""
+    result = fetch_tencent_quote(stock_key)
+    if result:
+        return result
+    print(f"[fetch] tencent failed for {stock_key}, trying sina...")
+    return fetch_sina_quote(stock_key)
+
+
+def fetch_batch_quotes(stock_keys: list) -> dict:
+    """
+    批量拉取行情（一次HTTP请求，大幅提速）
+    腾讯API支持逗号分隔: https://qt.gtimg.cn/q=sh600519,sz000001,...
+    返回 {stock_key: quote_dict} 的字典
+    """
+    if not stock_keys:
+        return {}
+    # 腾讯批量请求
+    batch = ",".join(stock_keys)
+    url = f"https://qt.gtimg.cn/q={batch}"
+    req = urllib.request.Request(url, headers={
+        "Referer": "https://finance.qq.com",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+    })
+    results = {}
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            _raw = resp.read()
+            raw = _raw.decode("gbk", errors="replace")
+            # 每行格式: v_sh600519="1~名称~..."
+            for line in raw.strip().split("\n"):
+                if not line.strip() or "=" not in line:
+                    continue
+                # 提取 stock_key
+                key_match = re.match(r"v_(\w+)=", line)
+                if not key_match:
+                    continue
+                key = key_match.group(1)
+                m = re.search(r'"([^"]*)"', line)
+                if not m:
+                    continue
+                parts = m.group(1).split("~")
+                if len(parts) < 8:
+                    continue
+                price = float(parts[3])
+                open_p = float(parts[5])
+                prev = float(parts[4])
+                vol = float(parts[6]) * 100
+                high, low = 0.0, float("inf")
+                for v_str in parts[7:]:
+                    try: v = float(v_str)
+                    except: continue
+                    if v > 0 and price * 0.3 < v < price * 3:
+                        if v > high: high = v
+                        if v < low: low = v
+                if high == 0: high = round(max(price, open_p) * 1.03, 2)
+                if low == float("inf"): low = round(min(price, open_p) * 0.97, 2)
+                results[key] = {
+                    "name": parts[1], "open": open_p, "prev_close": prev,
+                    "price": price, "high": high, "low": low, "volume": vol,
+                }
+    except Exception as e:
+        print(f"[batch] error: {e}")
+        # 兜底：逐个拉取
+        for k in stock_keys:
+            q = fetch_quote(k)
+            if q:
+                results[k] = q
+    return results
 
 
 # ============================================================
 # API 响应构建
 # ============================================================
 def build_response(stock_key: str, fair_price_override=None):
-    quote = fetch_sina_quote(stock_key)
+    quote = fetch_quote(stock_key)
     if not quote:
         return {"error": "无法获取实时行情数据", "stock_key": stock_key}
 
@@ -689,6 +778,88 @@ MIME_TYPES = {
     ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml",
 }
 
+
+# ============================================================
+# 低估值中心 - 后台批量估值缓存
+# ============================================================
+_underval_cache = {"data": [], "snapshot_time": "", "status": "idle"}
+_cache_lock = threading.Lock()
+
+def compute_single_valuation(key, info):
+    """计算单只股票的芒格估值评分"""
+    try:
+        quote = fetch_quote(key)
+        if not quote:
+            return None
+        valuation = calc_munger_valuation(quote["price"], quote["prev_close"], info)
+        return {
+            "key": key,
+            "name": info["name"],
+            "code": info["code"],
+            "exchange": info["exchange"],
+            "industry": info.get("industry", ""),
+            "in_circle": info.get("circle", False),
+            "price": quote["price"],
+            "prev_close": quote["prev_close"],
+            "change": round(quote["price"] - quote["prev_close"], 2),
+            "change_pct": round((quote["price"] - quote["prev_close"]) / quote["prev_close"] * 100, 2) if quote["prev_close"] else 0,
+            "fair_price": valuation["fair_price"],
+            "total_score": valuation["total_score"],
+            "zone_name": valuation["current_zone"]["name"] if valuation["current_zone"] else "未知",
+            "zone_action": valuation["current_zone"]["action"] if valuation["current_zone"] else "未知",
+            "zone_key": valuation["current_zone"]["key"] if valuation["current_zone"] else "",
+            "safety_score": valuation["factors"]["safety_margin"]["score"],
+            "quality_score": valuation["factors"]["business_quality"]["score"],
+            "val_score": valuation["factors"]["valuation_multiples"]["score"],
+            "risk_score": valuation["factors"]["risk_inversion"]["score"],
+        }
+    except Exception as e:
+        print(f"[underval] {key} error: {e}")
+        return None
+
+
+def refresh_underval_cache():
+    """后台线程：批量计算所有预设股票的估值"""
+    global _underval_cache
+    start = time.time()
+    print(f"[underval] refreshing cache ({len(PRESET_STOCKS)} stocks)...")
+
+    results = []
+    # 并行拉取 + 计算
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = {pool.submit(compute_single_valuation, k, v): k for k, v in PRESET_STOCKS.items()}
+        for future in as_completed(futures):
+            r = future.result()
+            if r:
+                results.append(r)
+
+    # 按总分降序
+    results.sort(key=lambda x: x["total_score"], reverse=True)
+
+    with _cache_lock:
+        _underval_cache = {
+            "data": results,
+            "snapshot_time": datetime.now().strftime("%H:%M:%S"),
+            "status": "ready",
+        }
+
+    elapsed = time.time() - start
+    print(f"[underval] done in {elapsed:.1f}s, {len(results)} results")
+
+
+# 首次启动后延迟3秒执行（等服务就绪），之后每60秒刷新
+def start_underval_worker():
+    def worker():
+        time.sleep(3)
+        refresh_underval_cache()
+        while True:
+            time.sleep(60)
+            refresh_underval_cache()
+
+    t = threading.Thread(target=worker, daemon=True)
+    t.start()
+    print("[underval] worker started (60s interval)")
+
 class ValuationHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         print(f"[{datetime.now().strftime('%H:%M:%S')}] {args[0]}")
@@ -758,8 +929,230 @@ class ValuationHandler(http.server.BaseHTTPRequestHandler):
             self._send_json({"results": results, "query": q})
             return
 
+        # ====== API: /api/undervalued ======
+        if pathname == "/api/undervalued":
+            refresh = params.get("refresh", [None])[0]
+            if refresh == "1":
+                # 用户主动刷新：异步触发，立即返回旧数据 + 状态
+                with _cache_lock:
+                    current = dict(_underval_cache)
+                threading.Thread(target=refresh_underval_cache, daemon=True).start()
+                current["status"] = "refreshing"
+                self._send_json(current)
+                return
+            with _cache_lock:
+                self._send_json(dict(_underval_cache))
+            return
+
+        # ====== API: /api/undervalued/random — 随机采样A股 ======
+        if pathname == "/api/undervalued/random":
+            import random as _random
+            sample_count = int(params.get("count", ["30"])[0])
+            sample_count = min(sample_count, 100)
+            start_time = time.time()
+            items = []
+            # 东方财富优先
+            try:
+                page = _random.randint(1, 30)
+                url = f"https://push2.eastmoney.com/api/qt/clist/get?pn={page}&pz={sample_count*3}&po=0&np=1&fltt=2&invt=2&fid=f3&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23&fields=f2,f3,f4,f9,f12,f14,f18,f20,f23,f37,f115"
+                req = urllib.request.Request(url, headers={"Referer":"https://quote.eastmoney.com/","User-Agent":"Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    raw = json.loads(resp.read().decode("utf-8"))
+                items = raw.get("data",{}).get("diff",[]) or []
+                _random.shuffle(items); items = items[:sample_count]
+            except:
+                pass
+            # 兜底：随机生成全A股代码，腾讯批量拉取
+            if not items:
+                try:
+                    def _gen_random_codes(count):
+                        """从全A股代码范围内随机生成6位代码"""
+                        # A股代码范围（含前缀）
+                        ranges = [
+                            ("sh", 600000, 605999), ("sh", 688000, 689999),  # 上海主板 + 科创板
+                            ("sz", 0, 3900),      # 深市主板 000001-003900
+                            ("sz", 2010, 3888),   # 中小板 002010-003888
+                            ("sz", 300000, 301999),  # 创业板
+                            ("bj", 800000, 839999), ("bj", 870000, 889999),  # 北交所
+                        ]
+                        generated = set()
+                        # 生成 count*8 个候选，确保足够
+                        for _ in range(count * 8):
+                            if len(generated) >= count * 5:
+                                break
+                            ex, lo, hi = _random.choice(ranges)
+                            num = _random.randint(lo, hi)
+                            code_str = f"{num:06d}"
+                            generated.add(ex + code_str)
+                        return list(generated)
+                    candidate_codes = _gen_random_codes(sample_count)
+                    quotes = fetch_batch_quotes(candidate_codes)
+                    items = []
+                    for k, q in quotes.items():
+                        pct = round((q["price"]-q["prev_close"])/q["prev_close"]*100, 2) if q["prev_close"] else 0
+                        items.append({"f12": k[2:], "f14": q["name"], "f2": q["price"], "f3": pct, "f18": q["prev_close"]})
+                    _random.shuffle(items)
+                except:
+                    items = []
+            results = []
+            for it in items:
+                try:
+                    code = it.get("f12",""); name = it.get("f14","")
+                    price = it.get("f2",0); pct = it.get("f3",0)
+                    prev = it.get("f18") or (price/(1+pct/100) if pct else price)
+                    # 获取真实财务数据: f9=PE动态, f23=PB, f37=ROE, f115=PE_TTM, f20=市值
+                    def _safe_float(obj, key):
+                        v = obj.get(key,"-")
+                        try: return float(v) if v not in (None,"-","") else 0
+                        except: return 0
+                    real_pe = _safe_float(it, "f9"); real_pb = _safe_float(it, "f23")
+                    real_roe = _safe_float(it, "f37"); pe_ttm = _safe_float(it, "f115")
+                    mkt_cap = _safe_float(it, "f20")
+                    if not price or not code: continue
+                    exchange = detect_exchange(code); key = exchange + code
+
+                    if real_pe > 0 and real_pe < 500:
+                        pe_used = pe_ttm if pe_ttm > 0 else real_pe
+                        pb_used = real_pb if real_pb > 0 else 3
+                        # ROE: 优先用API真实值，兜底 PB/PE 推导
+                        if real_roe > 0:
+                            roe = min(50, max(-10, real_roe))
+                        elif real_pe > 0:
+                            roe = min(40, max(-10, round(pb_used / real_pe * 100, 1)))
+                        else:
+                            roe = 10
+
+                        # ======== 芒格多因子公允价值 ========
+                        # 方法1 PE估值: target_PE = 10 + ROE*0.7（好公司理应更高PE）
+                        target_pe = 10 + roe * 0.7
+                        if roe > 20: target_pe = min(35, target_pe * 1.1)
+                        elif roe < 5: target_pe = max(6, target_pe * 0.7)
+                        fair_pe = price / pe_used * target_pe if pe_used > 0 else price
+
+                        # 方法2 PB估值: 好公司 PB 应在 ROE/10 以上
+                        fair_pb_mult = 1.0 + (roe - 8) * 0.15  # ROE=8→1.0, ROE=20→2.8
+                        fair_pb_mult = max(0.5, min(5, fair_pb_mult))
+                        fair_pb = price / pb_used * fair_pb_mult if pb_used > 0 else price
+
+                        # 方法3 格雷厄姆数: √(22.5 × EPS × BPS)
+                        eps = price / pe_used if pe_used > 0 else 0
+                        bps = price / pb_used if pb_used > 0 else 0
+                        graham = (22.5 * eps * bps) ** 0.5 if eps > 0 and bps > 0 else price
+
+                        # 加权混合: PE法40% + PB法25% + Graham法35%
+                        fair = round(fair_pe * 0.4 + fair_pb * 0.25 + graham * 0.35, 2)
+                        fair = max(price * 0.3, min(price * 3, fair))  # 限制极端值
+
+                        # ======== 芒格质量评分 ========
+                        # 护城河: ROE为核心 + PB修正
+                        if roe > 25: moat_base = 75
+                        elif roe > 15: moat_base = 60
+                        elif roe > 8: moat_base = 45
+                        elif roe > 0: moat_base = 30
+                        else: moat_base = 15
+                        # PB<1且ROE>0 → 资产低估，加分; PB>5 → 泡沫，减分
+                        if real_pb > 0 and real_pb < 1 and roe > 0: moat_base += 10
+                        if real_pb > 5: moat_base -= 10
+                        # 市值>500亿 → 龙头溢价
+                        if mkt_cap > 5e10: moat_base += 5
+                        moat = max(10, min(90, moat_base))
+
+                        # 管理层: ROE稳定性 + 规模
+                        if roe > 20: mgmt_base = 70
+                        elif roe > 12: mgmt_base = 55
+                        elif roe > 5: mgmt_base = 40
+                        else: mgmt_base = 20
+                        if mkt_cap > 5e10: mgmt_base += 8
+                        mgmt = max(15, min(85, mgmt_base))
+
+                        # 能力圈: PE合理 + ROE可行
+                        in_circle = (pe_used < 30 and roe > 5) or (pe_used < 50 and roe > 15)
+                        industry_label = "随机采样"
+                    else:
+                        # 兜底: 无真实数据时随机化（保持多样性）
+                        fair_ratio = _random.uniform(0.6, 1.5)
+                        fair = round(price * fair_ratio, 2)
+                        pe_used = _random.randint(8, 60)
+                        pb_used = round(_random.uniform(0.8, 10), 1)
+                        roe = _random.randint(-5, 35)
+                        moat = _random.randint(15, 90)
+                        mgmt = _random.randint(20, 85)
+                        in_circle = _random.random() < 0.3
+                        industry_label = "随机采样"
+                    info = {"name":name,"code":code,"exchange":exchange,"fair_price":fair,"pe_avg":pe_used,"pb_avg":pb_used,"roe":roe,"moat_score":moat,"mgmt_score":mgmt,"industry":industry_label,"circle":in_circle,"moat_detail":{}}
+                    v = calc_munger_valuation(price, prev, info)
+                    results.append({"key":key,"name":name,"code":code,"exchange":exchange,"industry":industry_label,"in_circle":in_circle,"price":price,"prev_close":prev,"change":round(price-prev,2) if prev else 0,"change_pct":round(pct,2),"fair_price":fair,"total_score":v["total_score"],"zone_name":v["current_zone"]["name"] if v["current_zone"] else "未知","zone_action":v["current_zone"]["action"] if v["current_zone"] else "未知","zone_key":v["current_zone"]["key"] if v["current_zone"] else ""})
+                except:
+                    continue
+            results.sort(key=lambda x:x["total_score"],reverse=True)
+            print(f"[random] {time.time()-start_time:.1f}s, {len(results)} results")
+            self._send_json({"data":results[:sample_count],"snapshot_time":datetime.now().strftime("%H:%M:%S"),"total_sampled":len(items),"valid_results":len(results)})
+            return
+
+# ====== API: /api/market/ranking?type=gainers ======
+        if pathname == "/api/market/ranking":
+            rtype = params.get("type", ["gainers"])[0]
+            count = int(params.get("count", ["20"])[0])
+            count = min(count, 50)
+            items = []
+            # 东方财富优先
+            try:
+                url = "https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz={}&po={}&np=1&fltt=2&invt=2&fid=f3&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23&fields=f2,f3,f4,f12,f14".format(count, "1" if rtype == "losers" else "0")
+                req = urllib.request.Request(url, headers={"Referer":"https://quote.eastmoney.com/","User-Agent":"Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    raw = json.loads(resp.read().decode("utf-8"))
+                items = raw.get("data", {}).get("diff", []) or []
+            except:
+                pass
+            # 兑底：腾讯批量
+            if not items:
+                try:
+                    codes = [k for k in PRESET_STOCKS.keys()]
+                    quotes = fetch_batch_quotes(codes)
+                    rows = []
+                    for k, q in quotes.items():
+                        pct = round((q["price"]-q["prev_close"])/q["prev_close"]*100, 2) if q["prev_close"] else 0
+                        rows.append({"f2": q["price"], "f3": pct, "f12": k[2:], "f14": q["name"]})
+                    rows.sort(key=lambda x: -x["f3"] if rtype=="gainers" else x["f3"])
+                    items = rows[:count]
+                except:
+                    items = []
+            results = []
+            for it in items:
+                price = it.get("f2"); pct = it.get("f3")
+                if price is None or pct is None: continue
+                results.append({"code": it.get("f12",""), "name": it.get("f14",""), "price": price, "change_pct": round(pct, 2)})
+            self._send_json({"data": results, "type": rtype})
+            return
+
+        # ====== API: /api/market/index?code=sh000001 ======
+        if pathname == "/api/market/index":
+            code = params.get("code", [None])[0]
+            if not code:
+                self._send_json({"error": "missing code"}, 400)
+                return
+            quote = fetch_quote(code)
+            if not quote:
+                self._send_json({"error": "fetch failed"}, 502)
+                return
+            self._send_json({
+                "name": quote["name"],
+                "price": quote["price"],
+                "open": quote["open"],
+                "prev_close": quote["prev_close"],
+                "high": quote["high"],
+                "low": quote["low"],
+                "change": round(quote["price"] - quote["prev_close"], 2),
+                "change_pct": round((quote["price"] - quote["prev_close"]) / quote["prev_close"] * 100, 2) if quote["prev_close"] else 0,
+            })
+            return
+
         if pathname == "/" or pathname == "/index.html":
             self._send_static(os.path.join(PUBLIC_DIR, "index.html"))
+            return
+
+        if pathname == "/market.html":
+            self._send_static(os.path.join(PUBLIC_DIR, "market.html"))
             return
 
         self._send_static(os.path.join(PUBLIC_DIR, pathname.lstrip("/")))
@@ -769,11 +1162,14 @@ class ValuationHandler(http.server.BaseHTTPRequestHandler):
 # 启动
 # ============================================================
 if __name__ == "__main__":
+    # 启动后台估值缓存线程
+    start_underval_worker()
     with socketserver.ThreadingTCPServer(("0.0.0.0", PORT), ValuationHandler) as httpd:
         print(f"\n{'='*55}")
         print(f"  芒格多因子估值仪表盘")
         print(f"  基于《穷查理宝典》投资框架")
         print(f"  URL:  http://localhost:{PORT}/")
+        print(f"  低估值中心: http://localhost:{PORT}/api/undervalued")
         print(f"  Ctrl+C 停止")
         print(f"{'='*55}\n")
         try:

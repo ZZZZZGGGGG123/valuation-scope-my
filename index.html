@@ -6,9 +6,12 @@
 <title>芒格多因子估值仪表盘</title>
 <style>
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
-html,body{height:100vh;overflow:hidden;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0b0e17;color:#e8edf5;padding:8px 12px}
-.container{max-width:1400px;width:100%;height:calc(100vh - 16px);margin:0 auto;display:flex;flex-direction:column;gap:8px}
+html,body{height:100vh;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0b0e17;color:#e8edf5;padding:8px 12px;overflow-y:auto;overflow-x:hidden}
+body::-webkit-scrollbar{width:4px}
+body::-webkit-scrollbar-thumb{background:#2a3650;border-radius:2px}
+.container{max-width:1400px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.container-top{max-width:1400px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px}
 
 /* ===== Top section: Toolbar + Quick Pick ===== */
 .top-section{flex-shrink:0;display:flex;flex-direction:column;gap:6px}
@@ -57,8 +60,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .price-large{font-size:26px;font-weight:700;line-height:1}
 .price-large .currency{font-size:13px;font-weight:400;color:#7a8aaa}
 .change{font-size:12px;padding:2px 8px;border-radius:12px;display:inline-block}
-.change.up{color:#34d399;background:rgba(52,211,153,0.12)}
-.change.down{color:#f87171;background:rgba(248,113,113,0.12)}
+.change.up-cn{color:#f87171;background:rgba(248,113,113,0.12)}
+.change.down-cn{color:#34d399;background:rgba(52,211,153,0.12)}
+.up{color:#f87171}.down{color:#34d399}
 
 /* ===== Factor cards ===== */
 .factors-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -130,6 +134,77 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .debug-bar{position:fixed;bottom:2px;right:8px;font-family:monospace;font-size:9px;color:#3a4660;z-index:30}
 .debug-bar .err{color:#f87171}.debug-bar .ok{color:#34d399}
 
+/* ===== Market Center ===== */
+.stock-table{width:100%;font-size:10px;border-collapse:collapse}
+.stock-table th{color:#5a6a8a;font-weight:500;padding:3px 4px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.04)}
+.stock-table td{padding:4px;border-bottom:1px solid rgba(255,255,255,0.02)}
+.stock-table tr:hover td{background:rgba(255,255,255,0.03)}
+.stock-table .s-code{color:#7a8aaa}
+.stock-table .s-name{color:#e8edf5}
+.stock-table .s-price{text-align:right;font-variant-numeric:tabular-nums}
+.market-index-item{text-align:center;padding:6px 4px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04)}
+.market-index-item .mi-name{font-size:9px;color:#7a8aaa;margin-bottom:2px}
+.market-index-item .mi-price{font-size:13px;font-weight:600}
+.market-index-item .mi-change{font-size:10px;margin-top:1px}
+.hot-tag{display:inline-block;padding:3px 8px;border-radius:8px;font-size:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);color:#9aabca;cursor:pointer;transition:0.15s}
+.hot-tag:hover{background:rgba(255,255,255,0.08);color:#e8edf5}
+.hot-tag .rank{color:#fc5c7d;font-weight:600;margin-right:3px}
+.sector-item2{padding:5px 7px;border-radius:6px;font-size:10px;display:flex;justify-content:space-between;background:rgba(255,255,255,0.02)}
+.sector-item2 .sn{color:#9aabca}
+.sector-item2 .sp{font-weight:500}
+
+/* ===== Undervalued Center ===== */
+.underval-section{margin-bottom:0}
+.underval-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.underval-header h2{font-size:13px;background:linear-gradient(90deg,#34d399,#059669);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin:0}
+.underval-header .snapshot-info{font-size:10px;color:#5a6a8a}
+.underval-header .refresh-btn{padding:4px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:#9aabca;font-size:11px;cursor:pointer;transition:0.2s}
+.underval-header .refresh-btn:hover{background:rgba(255,255,255,0.1);color:#e8edf5}
+.uv-table{font-size:11px;border-collapse:collapse;min-width:100%}
+.uv-table th{color:#5a6a8a;font-weight:500;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:10px;white-space:nowrap}
+.uv-table th:nth-child(1),.uv-table th:nth-child(2),.uv-table th:nth-child(3),.uv-table th:nth-child(8){text-align:left}
+.uv-table th:nth-child(4),.uv-table th:nth-child(5),.uv-table th:nth-child(6){text-align:right}
+.uv-table th:nth-child(7),.uv-table th:nth-child(9){text-align:center}
+.uv-table td{padding:6px;border-bottom:1px solid rgba(255,255,255,0.02);white-space:nowrap}
+.uv-table tbody tr{cursor:pointer;transition:0.15s}
+.uv-table tbody tr:hover td{background:rgba(255,255,255,0.03)}
+.uv-table tbody tr.uv-buy td{background:rgba(5,150,105,0.06)}
+.uv-table tbody tr.uv-buy:hover td{background:rgba(5,150,105,0.12)}
+.uv-table .uv-code{color:#7a8aaa;font-size:10px}
+.uv-table .uv-name{color:#e8edf5;font-weight:500}
+.uv-table .uv-industry{color:#7a8aaa;font-size:10px}
+.uv-table .uv-price{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+.uv-table .uv-pct{text-align:right;font-weight:500}
+.uv-table .uv-fair{text-align:right;color:#7a8aaa;font-size:10px}
+.uv-table .uv-score{text-align:center;font-weight:700;font-size:14px}
+.uv-table .uv-zone{font-size:10px;font-weight:500}
+.uv-table .uv-act{text-align:center}
+.uv-table .uv-btn{padding:3px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:#9aabca;font-size:10px;cursor:pointer;transition:0.2s}
+.uv-table .uv-btn:hover{background:rgba(255,255,255,0.1);color:#e8edf5}
+.uv-table .uv-btn.wl{color:#f0c27f;border-color:rgba(240,194,127,0.2)}
+.uv-table .uv-btn.wl:hover{background:rgba(240,194,127,0.1)}
+.uv-table .uv-circle{display:inline-block;padding:1px 5px;border-radius:4px;font-size:9px}
+.uv-table .uv-circle.in{background:rgba(52,211,153,0.12);color:#34d399}
+.uv-table .uv-circle.out{background:rgba(248,113,113,0.12);color:#f87171}
+.uv-loading{text-align:center;padding:20px;color:#5a6a8a;font-size:12px}
+.uv-empty{text-align:center;padding:16px;color:#3a4660;font-size:11px}
+
+/* ===== Watchlist ===== */
+.watchlist-bar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:0 2px;flex-shrink:0}
+.watchlist-bar::-webkit-scrollbar{height:2px}
+.watchlist-bar::-webkit-scrollbar-thumb{background:#2a3650;border-radius:2px}
+.watchlist-bar h3{font-size:11px;color:#5a6a8a;font-weight:500;white-space:nowrap;margin-right:4px}
+.watchlist-chip{padding:3px 9px;border-radius:12px;font-size:11px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.03);color:#9aabca;cursor:pointer;transition:0.15s;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.watchlist-chip:hover{background:rgba(255,255,255,0.1);color:#e8edf5;border-color:rgba(255,255,255,0.2)}
+.watchlist-chip .wl-code{font-size:9px;color:#5a6a8a}
+.watchlist-chip .wl-del{font-size:12px;color:#5a6a8a;margin-left:2px;opacity:0;transition:0.15s}
+.watchlist-chip:hover .wl-del{opacity:1;color:#f87171}
+.watchlist-empty{font-size:10px;color:#3a4660;padding:2px 6px}
+.star-btn{font-size:20px;cursor:pointer;transition:0.2s;user-select:none;line-height:1;display:inline-block;vertical-align:middle;margin-left:4px}
+.star-btn.off{opacity:0.25;filter:grayscale(1)}
+.star-btn.on{opacity:1;filter:none}
+.star-btn:hover{transform:scale(1.3);opacity:1}
+
 @media(max-width:900px){
     .main{grid-template-columns:1fr}
     .factors-row{grid-template-columns:repeat(2,1fr)}
@@ -156,6 +231,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
             <div class="sector-chips" id="quickPickContent"></div>
         </div>
     </div>
+    <div class="watchlist-bar" id="watchlistBar">
+        <h3>⭐ 自选:</h3>
+        <div id="watchlistChips" style="display:flex;gap:4px;align-items:center"></div>
+    </div>
 
     <!-- Main: 2 columns -->
     <div class="main">
@@ -165,7 +244,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
                 <div class="company-left">
                     <div class="avatar" id="stockAvatar">—</div>
                     <div>
-                        <div class="stock-name" id="stockName">请搜索股票 <span class="circle-badge" id="circleBadge"></span></div>
+                        <div class="stock-name"><span id="stockName">请搜索股票</span> <span class="circle-badge" id="circleBadge"></span></div>
                         <div class="stock-code" id="stockCode"></div>
                         <div class="fair-price-row" id="fairPriceRow"><span>内在价值: </span><span id="fairPriceDisplay">—</span></div>
                     </div>
@@ -199,6 +278,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
                     <div class="munger-quote" id="mungerQuote"></div>
                 </div>
                 <button id="buyBtn">—</button>
+                <button id="watchBtn" class="watch-btn" style="padding:7px 18px;border:none;border-radius:10px;color:#fff;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap;background:linear-gradient(135deg,#6366f1,#8b5cf6)">⭐ 加入自选</button>
             </div>
         </div>
 
@@ -238,6 +318,44 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
     </div>
 </div>
 
+<!-- ====== 行情中心 ====== -->
+<div class="container" style="margin-top:8px">
+    <div class="card" style="text-align:center">
+        <h2 style="margin:0;font-size:14px;background:linear-gradient(90deg,#f0c27f,#fc5c7d);-webkit-background-clip:text;-webkit-text-fill-color:transparent">📈 行情中心</h2>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px" id="marketIndexRow"><div class="card" style="text-align:center;grid-column:1/-1">加载指数中...</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+        <div class="card"><h2 style="margin:0 0 6px;font-size:12px;color:#9aabca">📈 涨幅榜 TOP20</h2><table class="stock-table" id="gainersTable"></table></div>
+        <div class="card"><h2 style="margin:0 0 6px;font-size:12px;color:#9aabca">📉 跌幅榜 TOP20</h2><table class="stock-table" id="losersTable"></table></div>
+        <div class="card"><h2 style="margin:0 0 6px;font-size:12px;color:#9aabca">🔥 热门板块</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px" id="sectorGrid2"></div>
+        <h2 style="margin:8px 0 6px;font-size:12px;color:#9aabca">📰 热搜股票</h2><div style="display:flex;flex-wrap:wrap;gap:4px" id="hotList2"></div></div>
+    </div>
+</div>
+
+<!-- ====== 低估值中心（3列布局，和行情中心对齐） ====== -->
+<div class="container" style="margin-top:8px">
+    <div class="card underval-section">
+        <div class="underval-header">
+            <h2>🔍 低估值中心 · 芒格多因子排序</h2>
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="snapshot-info" id="uvSnapTime">快照: 计算中...</span>
+                <button class="refresh-btn" id="uvRefreshBtn">🔄 刷新</button>
+                <button class="refresh-btn" id="uvRandomBtn" style="background:rgba(252,92,125,0.1);border-color:rgba(252,92,125,0.2);color:#fc5c7d">🎲 随机采样A股</button>
+            </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+            <div style="grid-column:1/-1;overflow-x:auto">
+                <table class="uv-table" id="undervalTable">
+                    <thead><tr><th>代码</th><th>名称</th><th>行业</th><th>最新价</th><th>涨跌幅</th><th>内在价值</th><th>芒格评分</th><th>区间</th><th>操作</th></tr></thead>
+                    <tbody id="undervalBody"><tr><td colspan="9" class="uv-loading">⏳ 正在批量计算芒格估值...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+</div>
+
 <div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div></div>
 <div class="debug-bar" id="debugBar">—</div>
 
@@ -257,7 +375,10 @@ function render(data){
     currentFairPrice=valuation.fair_price;
     const v=valuation,f=v.factors||{};
 
-    $('stockName').innerHTML=`${stock.name} <span class="circle-badge ${stock.in_circle?'in':'out'}">${stock.in_circle?'圈内':'圈外'}</span>`;
+    $('stockName').innerHTML=stock.name;
+    $('circleBadge').className=`circle-badge ${stock.in_circle?'in':'out'}`;
+    $('circleBadge').textContent=stock.in_circle?'圈内':'圈外';
+    updateWatchBtn(stock.key);
     $('stockCode').textContent=stock.code+' · '+stock.industry;
     $('stockAvatar').textContent=stock.name.charAt(0);
     $('fairPriceDisplay').textContent=fmt(valuation.fair_price)+(valuation.is_estimated?' (估算)':'');
@@ -270,7 +391,8 @@ function render(data){
     $('volume').textContent=fmtVol(quote.volume);
     const up=quote.change>=0;
     $('changeDisplay').textContent=`${up?'+':''}${fmt(quote.change)} (${up?'+':''}${quote.change_pct}%)`;
-    $('changeDisplay').className=`change ${up?'up':'down'}`;
+    // 中国市场习惯：红涨绿跌
+    $('changeDisplay').className=`change ${up?'up-cn':'down-cn'}`;
 
     const fs=[
         ['Safety',f.safety_margin],
@@ -377,7 +499,170 @@ SECTORS.forEach(g=>{
     }
 });
 
-log('🚀 启动');loadStock('sh600519');setInterval(refresh,10000);
+// =================== WATCHLIST ===================
+let watchlistKeys=JSON.parse(localStorage.getItem('wl')||'[]');
+
+async function loadWatchlist(){
+    const chips=$('watchlistChips');
+    if(!watchlistKeys.length){chips.innerHTML='<span class="watchlist-empty">暂无自选，点击操作栏"加入自选"按钮添加</span>';return}
+    chips.innerHTML=watchlistKeys.map(k=>`<span class="watchlist-chip" data-key="${k}" title="点击查看"><span>${k.slice(2)}</span><span class="wl-del" data-del="${k}">×</span></span>`).join('');
+    chips.querySelectorAll('.watchlist-chip').forEach(c=>c.addEventListener('click',e=>{
+        if(e.target.classList.contains('wl-del'))return;
+        const k=c.dataset.key;loadStock(k);
+    }));
+    chips.querySelectorAll('.wl-del').forEach(d=>d.addEventListener('click',e=>{
+        e.stopPropagation();
+        const k=d.dataset.del;
+        watchlistKeys=watchlistKeys.filter(x=>x!==k);
+        localStorage.setItem('wl',JSON.stringify(watchlistKeys));
+        loadWatchlist();
+        updateWatchBtn(currentStockKey);
+    }));
+}
+
+function toggleWatchlist(key){
+    const idx=watchlistKeys.indexOf(key);
+    if(idx>=0){watchlistKeys.splice(idx,1)}else{watchlistKeys.push(key)}
+    localStorage.setItem('wl',JSON.stringify(watchlistKeys));
+    loadWatchlist();
+    updateWatchBtn(key);
+    // 同时更新低估值中心的按钮状态
+    refreshUndervalStars();
+}
+
+function updateWatchBtn(key){
+    const btn=$('watchBtn');
+    if(!key){btn.textContent='⭐ 加入自选';btn.style.background='linear-gradient(135deg,#6366f1,#8b5cf6)';return}
+    const on=watchlistKeys.includes(key);
+    btn.textContent=on?'✅ 取消自选':'⭐ 加入自选';
+    btn.style.background=on?'linear-gradient(135deg,#ef4444,#f87171)':'linear-gradient(135deg,#6366f1,#8b5cf6)';
+}
+
+$('watchBtn').addEventListener('click',()=>{
+    if(currentStockKey)toggleWatchlist(currentStockKey);
+});
+
+// =================== MARKET CENTER ===================
+const INDEXES=[{key:'sh000001',name:'上证指数'},{key:'sz399001',name:'深证成指'},{key:'sz399006',name:'创业板指'},{key:'sh000688',name:'科创50'},{key:'sh000300',name:'沪深300'},{key:'sz399905',name:'中证500'}];
+const SECTORS2=[{key:'sh600519',name:'白酒'},{key:'sz300750',name:'新能源'},{key:'sz300308',name:'AI算力'},{key:'sh600036',name:'银行'},{key:'sz002594',name:'汽车'},{key:'sh688981',name:'半导体'},{key:'sh600276',name:'医药'},{key:'sh601318',name:'保险'},{key:'sz300059',name:'互金'},{key:'sh601012',name:'光伏'}];
+const ALL_RANKING_STOCKS=[{code:'600519',name:'茅台',key:'sh600519'},{code:'000858',name:'五粮液',key:'sz000858'},{code:'600036',name:'招行',key:'sh600036'},{code:'601318',name:'平安',key:'sh601318'},{code:'300750',name:'宁德',key:'sz300750'},{code:'600887',name:'伊利',key:'sh600887'},{code:'600900',name:'长电',key:'sh600900'},{code:'000333',name:'美的',key:'sz000333'},{code:'601899',name:'紫金',key:'sh601899'},{code:'688981',name:'中芯',key:'sh688981'},{code:'002415',name:'海康',key:'sz002415'},{code:'600276',name:'恒瑞',key:'sh600276'},{code:'002594',name:'比亚迪',key:'sz002594'},{code:'601857',name:'石油',key:'sh601857'},{code:'601398',name:'工行',key:'sh601398'},{code:'600585',name:'海螺',key:'sh600585'},{code:'300059',name:'东财',key:'sz300059'},{code:'688111',name:'金山',key:'sh688111'},{code:'000001',name:'平安银行',key:'sz000001'},{code:'002475',name:'立讯',key:'sz002475'},{code:'600690',name:'海尔',key:'sh600690'},{code:'601012',name:'隆基',key:'sh601012'},{code:'002714',name:'牧原',key:'sz002714'},{code:'600030',name:'中信',key:'sh600030'},{code:'300308',name:'中际',key:'sz300308'}];
+let mktQuotes=[];
+
+async function loadMarketIndexes(){
+    const row=$('marketIndexRow');
+    let html='';
+    for(const idx of INDEXES){
+        try{const d=await api('/api/market/index?code='+idx.key);if(d.price)html+=`<div class="card market-index-item"><div class="mi-name">${idx.name}</div><div class="mi-price">${fmt(d.price)}</div><div class="mi-change ${d.change_pct>=0?'up':'down'}">${(d.change_pct>=0?'+':'')+d.change_pct.toFixed(2)}%</div></div>`}catch(e){}
+    }
+    row.innerHTML=html||'加载失败';
+}
+async function loadMarketSectors(){
+    const el=$('sectorGrid2');
+    let html='';
+    for(const s of SECTORS2){
+        try{const d=await api('/api/quote?code='+s.key);html+=`<div class="sector-item2"><span class="sn">${s.name}</span><span class="sp ${d.quote.change_pct>=0?'up':'down'}">${(d.quote.change_pct>=0?'+':'')+d.quote.change_pct.toFixed(2)}%</span></div>`}catch(e){}
+    }
+    el.innerHTML=html||'';
+}
+function loadHotList2(){
+    $('hotList2').innerHTML=ALL_RANKING_STOCKS.map((s,i)=>`<span class="hot-tag" onclick="loadStock('${s.key}')"><span class="rank">${i+1}</span>${s.name}</span>`).join('');
+}
+// 行情中心用东方财富API（一次请求，极快）
+async function loadRankings(){
+    try{
+        const gainers=await api('/api/market/ranking?type=gainers&count=20');
+        renderMarketTable('gainersTable',gainers.data||[]);
+    }catch(e){}
+    try{
+        const losers=await api('/api/market/ranking?type=losers&count=20');
+        renderMarketTable('losersTable',losers.data||[]);
+    }catch(e){}
+}
+function renderMarketTable(id,data){
+    const el=$(id);
+    el.innerHTML=`<thead><tr><th>代码</th><th>名称</th><th class="s-price">最新价</th><th class="s-price">涨跌幅</th></tr></thead><tbody>${data.map(s=>`<tr><td class="s-code">${s.code}</td><td class="s-name">${s.name}</td><td class="s-price">${fmt(s.price)}</td><td class="s-price ${(s.change_pct||0)>=0?'up':'down'}">${(s.change_pct>=0?'+':'')+(s.change_pct||0).toFixed(2)}%</td></tr>`).join('')}</tbody>`;
+}
+
+loadMarketIndexes();loadMarketSectors();loadHotList2();loadRankings();
+setInterval(()=>{loadMarketIndexes();loadMarketSectors();loadRankings()},30000);
+
+// =================== UNDERVAL CENTER ===================
+function renderUndervalTable(data){
+    const tbody=$('undervalBody');
+    tbody.innerHTML=data.map(s=>{
+        const scoreColor=s.total_score>=80?'#34d399':s.total_score>=60?'#6ee7b7':s.total_score>=40?'#facc15':'#fb923c';
+        const rowClass=s.zone_key==='buy_strong'||s.zone_key==='buy'?'uv-buy':'';
+        const isWL=watchlistKeys.includes(s.key);
+        return `<tr class="${rowClass}" onclick="loadStock('${s.key}')" title="点击查看估值详情">
+            <td class="uv-code">${s.code}</td>
+            <td class="uv-name">${s.name} <span class="uv-circle ${s.in_circle?'in':'out'}">${s.in_circle?'圈内':'圈外'}</span></td>
+            <td class="uv-industry">${s.industry}</td>
+            <td class="uv-price">${fmt(s.price)}</td>
+            <td class="uv-pct ${(s.change_pct||0)>=0?'up':'down'}">${(s.change_pct>=0?'+':'')+(s.change_pct||0).toFixed(2)}%</td>
+            <td class="uv-fair">${fmt(s.fair_price)}</td>
+            <td class="uv-score" style="color:${scoreColor}">${s.total_score}</td>
+            <td class="uv-zone">${s.zone_name}</td>
+            <td class="uv-act"><button class="uv-btn wl" onclick="event.stopPropagation();toggleWatchlist('${s.key}')">${isWL?'★':'☆'}</button></td>
+        </tr>`;
+    }).join('');
+}
+
+async function loadUndervalued(refresh=false){
+    const tbody=$('undervalBody');
+    console.log('[UV] loading...', tbody);
+    tbody.innerHTML='<tr><td colspan="9" class="uv-loading">⏳ 计算中...</td></tr>';
+    try{
+        const d=await api('/api/undervalued'+(refresh?'?refresh=1':''));
+        console.log('[UV] got data:', d.status, d.data?.length);
+        $('uvSnapTime').textContent='快照: '+d.snapshot_time;
+        if(d.data&&d.data.length){renderUndervalTable(d.data);console.log('[UV] rendered')}
+        else tbody.innerHTML='<tr><td colspan="9" class="uv-empty">暂无数据</td></tr>';
+    }catch(e){
+        console.error('[UV] error:', e);
+        tbody.innerHTML='<tr><td colspan="9" class="uv-empty">加载失败</td></tr>';
+    }
+}
+
+function refreshUndervalStars(){
+    // 更新低估值中心所有自选按钮的状态
+    document.querySelectorAll('.uv-btn.wl').forEach(btn=>{
+        const tr=btn.closest('tr');
+        if(!tr)return;
+        const onclick=btn.getAttribute('onclick')||'';
+        const m=onclick.match(/'([^']+)'/);
+        if(m){
+            const key=m[1];
+            btn.innerHTML=watchlistKeys.includes(key)?'★':'☆';
+        }
+    });
+}
+
+// 随机采样A股
+async function loadRandomUndervalued(){
+    const tbody=$('undervalBody');
+    tbody.innerHTML='<tr><td colspan="9" class="uv-loading">🎲 正在A股随机采样...</td></tr>';
+    try{
+        const d=await api('/api/undervalued/random?count=30');
+        $('uvSnapTime').textContent='随机: '+d.snapshot_time+'('+d.valid_results+'只)';
+        if(d.data&&d.data.length){d.data.forEach(s=>{s.in_circle=false});renderUndervalTable(d.data)}
+        else tbody.innerHTML='<tr><td colspan="9" class="uv-empty">未找到有效股票，白天再试</td></tr>';
+    }catch(e){
+        tbody.innerHTML='<tr><td colspan="9" class="uv-empty">超时，白天交易时段再试</td></tr>';
+    }
+}
+$('uvRandomBtn').addEventListener('click',()=>loadRandomUndervalued());
+
+loadUndervalued();setInterval(()=>loadUndervalued(),60000);
+$('uvRefreshBtn').addEventListener('click',()=>loadUndervalued(true));
+
+// =================== 初始化 ===================
+log('🚀 启动');
+loadWatchlist();
+loadStock('sh600519');
+loadUndervalued();  // 立即加载低估值中心
+// 行情中心稍后加载
+setTimeout(()=>{loadMarketIndexes();loadMarketSectors();loadHotList2();loadRankings()},800);
+setInterval(refresh,10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentStockKey)refresh()});
 </script>
 </body>

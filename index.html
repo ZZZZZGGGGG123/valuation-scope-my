@@ -208,6 +208,61 @@ body::-webkit-scrollbar-thumb{background:#2a3650;border-radius:2px}
 @media(max-width:900px){
     .main{grid-template-columns:1fr}
     .factors-row{grid-template-columns:repeat(2,1fr)}
+    .container{padding:0 4px;gap:6px}
+    .card{padding:10px 12px;border-radius:10px}
+    .toolbar{flex-wrap:wrap;gap:8px}
+    .toolbar h1{font-size:15px}
+    .search-box{max-width:100%;flex:1;min-width:200px}
+    .company-card{flex-direction:column;align-items:stretch;gap:8px}
+    .price-area{text-align:left;align-items:flex-start;margin-left:0}
+    .price-large{font-size:22px}
+    .meta-grid{justify-content:flex-start}
+    .gauge-track{height:32px;border-radius:16px}
+    .gauge-segment{font-size:8px}
+    .price-marker{top:-6px}
+    .price-marker .label{font-size:9px;padding:1px 6px}
+    .gauge-labels>div{font-size:8px}
+    .action-card{flex-wrap:wrap}
+    .action-card button{font-size:11px;padding:6px 14px}
+    .detail-item{padding:6px 3px}
+    .detail-item .zone-name{font-size:8px}
+    .detail-item .zone-score,.detail-item .zone-action{font-size:7px}
+    .market-index-row{grid-template-columns:repeat(3,1fr)!important}
+    .market-bottom-row{grid-template-columns:1fr!important;gap:8px}
+    .market-index-item{padding:4px 2px}
+    .market-index-item .mi-price{font-size:11px}
+    .market-index-item .mi-change{font-size:8px}
+    .uv-table{font-size:9px}
+    .uv-table th,.uv-table td{padding:3px 2px}
+    .underval-header{flex-wrap:wrap;gap:6px}
+    .uv-table .uv-score{font-size:11px}
+}
+@media(max-width:600px){
+    body{padding:4px 4px}
+    .factors-row{grid-template-columns:repeat(2,1fr)}
+    .factor-card{padding:6px 4px}
+    .factor-card .f-score{font-size:20px}
+    .factor-card .f-name{font-size:9px}
+    .factor-card .f-detail{font-size:8px}
+    .toolbar h1{font-size:14px}
+    .quick-pick{flex-wrap:nowrap;overflow-x:auto}
+    .quick-pick h3{font-size:10px}
+    .sector-chip{font-size:10px;padding:2px 7px}
+    .company-left{gap:8px}
+    .avatar{width:32px;height:32px;font-size:16px;border-radius:8px}
+    .stock-name{font-size:13px}
+    .detail-grid{grid-template-columns:repeat(5,1fr)}
+    .detail-item .zone-name{font-size:7px}
+    .detail-item .zone-score,.detail-item .zone-action{font-size:6px}
+    .gauge-track{height:28px;border-radius:14px}
+    .gauge-segment{font-size:7px}
+    .gauge-segment span{display:none}
+    .market-index-row{grid-template-columns:repeat(3,1fr)!important}
+    .market-bottom-row{grid-template-columns:1fr!important}
+    .uv-table .uv-industry,.uv-table .uv-fair{display:none}
+    .sector-item2{font-size:9px}
+    .hot-tag{font-size:9px;padding:2px 6px}
+    .stock-table th,.stock-table td{font-size:11px;padding:4px 3px}
 }
 </style>
 </head>
@@ -323,8 +378,8 @@ body::-webkit-scrollbar-thumb{background:#2a3650;border-radius:2px}
     <div class="card" style="text-align:center">
         <h2 style="margin:0;font-size:14px;background:linear-gradient(90deg,#f0c27f,#fc5c7d);-webkit-background-clip:text;-webkit-text-fill-color:transparent">📈 行情中心</h2>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px" id="marketIndexRow"><div class="card" style="text-align:center;grid-column:1/-1">加载指数中...</div></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+    <div class="market-index-row" style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px" id="marketIndexRow"><div class="card" style="text-align:center;grid-column:1/-1">加载指数中...</div></div>
+    <div class="market-bottom-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
         <div class="card"><h2 style="margin:0 0 6px;font-size:12px;color:#9aabca">📈 涨幅榜 TOP20</h2><table class="stock-table" id="gainersTable"></table></div>
         <div class="card"><h2 style="margin:0 0 6px;font-size:12px;color:#9aabca">📉 跌幅榜 TOP20</h2><table class="stock-table" id="losersTable"></table></div>
         <div class="card"><h2 style="margin:0 0 6px;font-size:12px;color:#9aabca">🔥 热门板块</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px" id="sectorGrid2"></div>
